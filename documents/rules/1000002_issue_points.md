@@ -1079,3 +1079,40 @@ issue単位で簡潔にまとめます。issueやpull requestの全文を毎回�
   のINSERT総数期待値を1207→1208へ更新)。実プロトコルでの検証不足を補うため、
   `FakeImapServer`によるIMAPワイヤプロトコルの実機テストを`JavaMailMailboxAccessVerifierTest`
   に追加し、`./gradlew test`で全305件成功を確認した。
+
+### issue #100: issue #96対応漏れのFlywayマイグレーション(V7)追加
+
+- issue URL: https://github.com/freedomRemains/taskall-v2/issues/100
+- 経緯: issue #96(企業ユーザ用「監視対象メールアドレス」登録機能)対応時、`db/data`配下
+  (`MAIL_ADDR_IN_ACCNT`の新規テーブル追加を含む複数テーブル)への変更のみ行い、
+  Flywayマイグレーション(`db/flyway/Vn__*.sql`)の追加が漏れたままdevelop/mainへ
+  マージ・クローズされていた。本番リリース後、企業ユーザが実際にログインしたところ
+  「メールアドレス登録状況領域」「メールアドレス登録入力領域」がマイページに表示されず、
+  ユーザーからの報告で発覚した(本番DBに`MAIL_ADDR_IN_ACCNT`テーブル・関連マスタデータが
+  一切存在しなかったため)。
+- 対応: `src/main/resources/db/flyway/V7__add_mail_addr_in_accnt.sql`を新規作成し、
+  issue #96のPR(#97)がマージされる直前のコミット(`49a24e7`)とマージ後(`5d1c990`)の
+  `db/data`差分(新規追加行のみ)を抽出して反映した。対象は`MAIL_ADDR_IN_ACCNT`の
+  CREATE TABLE、`TBL_DEF`(新規テーブル定義10行)、`GNR_GRP`/`GNR_KEY_VAL`(メール接続
+  エラーメッセージ)、`HTML_PARTS`/`PARTS_IN_PAGE`/`PARTS_ITEM`/`URI_PATTERN`/`HTML_PAGE`/
+  `SCR`/`SCR_ELM`/`HTML_PARTS_IN_APROLE`(画面・権限定義)。あわせて、issue #96対応中に
+  判明していた「法人ユーザへのエラーメッセージ表示領域read権限漏れ」の修正行
+  (`HTML_PARTS_IN_APROLE_ID=1004034`)もこのマイグレーションに含めた
+  (issue #96のPRでdb/dataには反映済みだったが、同様にFlywayマイグレーション未反映だったため)。
+- 検証方法: `git archive`でissue #96着手前(`49a24e7`)時点の`db/sql`(DROP/CREATE/INSERT)を
+  抽出し、Python標準の`sqlite3`モジュールで「既存本番DB相当」のSQLiteファイルを構築、
+  そこにV7のSQLをそのまま実行してエラーなく適用できること、かつ適用後の各テーブル行数が
+  現在の`develop`ブランチの`db/data`の行数と完全一致することを確認した(TBL_DEF:318件、
+  HTML_PARTS:22件、HTML_PARTS_IN_APROLE:80件、PARTS_IN_PAGE:89件、PARTS_ITEM:95件、
+  SCR:40件、SCR_ELM:102件、URI_PATTERN:27件、HTML_PAGE:22件、GNR_GRP:7件、GNR_KEY_VAL:26件)。
+- 既存テストの更新: `FlywayMigrationServiceTest`は新規マイグレーション追加のたびに
+  更新が必要な決め打ち値を含んでおり、以下2点を修正した。
+  - 「既存DB」シナリオの`BASE_TABLES`に`GNR_GRP`を追加(V7が`GNR_GRP`へのINSERTを含むため、
+    テスト用の簡易スキーマにも同テーブルが必要になった)。
+  - 「新規ブートストラップ済みDB」シナリオの最新バージョンベースライン化の期待値を
+    `version = '6'`から`version = '7'`へ更新。
+  修正後、`taskallv2.db`削除の上`./gradlew test`で全304件成功を確認。
+- 教訓: 既存レコードが存在する本番DBに対する新規テーブル・マスタデータ追加を伴う
+  issue対応では、`db/data`の更新だけでなく**必ず対応するFlywayマイグレーションを
+  同一PR内で作成すること**。レビュー観点として「`db/data`に差分があるのにdb/flywayに
+  新規ファイルが無いPR」は明確な要修正シグナルとして扱う。
