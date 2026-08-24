@@ -28,8 +28,8 @@ import org.springframework.core.io.ClassPathResource;
  */
 class FlywayMigrationServiceTest {
 
-    private static final String[] BASE_TABLES = { "TBL_DEF", "ACCNT", "GNR_KEY_VAL", "URI_PATTERN", "HTML_PARTS",
-            "SCR", "SCR_ELM", "HTML_PAGE", "PARTS_IN_PAGE", "PARTS_ITEM", "HTML_PARTS_IN_APROLE" };
+    private static final String[] BASE_TABLES = { "TBL_DEF", "ACCNT", "GNR_GRP", "GNR_KEY_VAL", "URI_PATTERN",
+            "HTML_PARTS", "SCR", "SCR_ELM", "HTML_PAGE", "PARTS_IN_PAGE", "PARTS_ITEM", "HTML_PARTS_IN_APROLE" };
 
     @Test
     void 既存DBの場合はV1にベースライン化したうえで未適用のマイグレーションを適用すること(@TempDir Path tempDir) throws Exception {
@@ -69,7 +69,7 @@ class FlywayMigrationServiceTest {
             // エラーになるはずだが、ベースライン化により実行自体がスキップされるため、
             // GNR_KEY_VALへの新規行INSERTも行われていないことを確認する。
             assertThat(countRows(connection, "GNR_KEY_VAL", "GNR_KEY_VAL_ID = 1000405")).isEqualTo(0);
-            assertThat(countRows(connection, "flyway_schema_history", "version = '6' AND type = 'BASELINE'"))
+            assertThat(countRows(connection, "flyway_schema_history", "version = '7' AND type = 'BASELINE'"))
                     .isEqualTo(1);
         }
     }
