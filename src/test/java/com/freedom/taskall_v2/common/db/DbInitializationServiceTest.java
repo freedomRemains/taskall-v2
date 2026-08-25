@@ -51,6 +51,8 @@ class DbInitializationServiceTest {
         // 同issueで画面・メッセージ・画面部品関連のDBデータが増え、INSERT総数が1171から1207へ増加。
         // 同issueのフォローアップで、法人ユーザ(APROLE_ID=1000201)にエラーメッセージ表示部品
         // (HTML_PARTS_ID=1001101)のread権限が漏れていた不具合を修正し、1207から1208へ増加。
-        verify(jdbcTemplate, times(29 + 29 + 1208)).execute(anyString());
+        // issue #98でメール解析バッチ用にJINZAI・ATTR_IN_JINZAI・MAIL・MAIL_MATCHING・SALES_ANKEN
+        // の5テーブルが追加され、29から34へ変更。TBL_DEF(55行)のみが増え、1208から1263へ増加。
+        verify(jdbcTemplate, times(34 + 34 + 1263)).execute(anyString());
     }
 }
