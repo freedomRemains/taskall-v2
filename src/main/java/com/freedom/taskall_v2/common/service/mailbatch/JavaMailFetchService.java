@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.freedom.taskall_v2.common.config.MailAddrVerificationProperties;
@@ -37,6 +39,8 @@ import jakarta.mail.internet.MimeUtility;
  */
 @Service
 public class JavaMailFetchService implements MailFetchService {
+
+    private static final Logger logger = LoggerFactory.getLogger(JavaMailFetchService.class);
 
     private static final String GMAIL_HOST = "imap.gmail.com";
     private static final int GMAIL_PORT = 993;
@@ -103,7 +107,9 @@ public class JavaMailFetchService implements MailFetchService {
         } catch (Exception e) {
             // 本文/添付の解析失敗は、件名・送信元・受信日時だけでも後続処理(関連メール判定等)に
             // 使えるようにするため、バッチを停止させずログのみで継続する
-            throw new ApplicationInternalException(msg.get("msg.err.common.mailBatch.imapFetchFailed", fromAddress), e);
+            logger.warn(msg.get("msg.warn.common.mailBatch.bodyAndAttachmentParseFailed", fromAddress), e);
+            // bodyBuilder/attachmentsは解析途中の状態か空のままとなるが、どこまで収集できたかに
+            // 関わらず、件名・送信元・受信日時を含むFetchedMailを返すことで後続処理を継続可能にする
         }
 
         return new FetchedMail(title, bodyBuilder.toString(), fromAddress, receivedAt, attachments);
