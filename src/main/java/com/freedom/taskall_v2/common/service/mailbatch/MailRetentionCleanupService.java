@@ -119,13 +119,16 @@ public class MailRetentionCleanupService {
 
     /**
      * 「営業中」であっても2ヶ月(デフォルト60日)を経過したデータは、無条件に物理削除します。
-     * SALES_ANKEN→MAIL_MATCHING→MAIL→ANKEN→JINZAIの順に削除し、依存関係の逆順削除による
-     * 整合性崩れを避ける。
+     * SALES_ANKEN→MAIL_MATCHING→MAIL→ATTR_IN_ANKEN→ATTR_IN_JINZAI→ANKEN→JINZAIの順に削除し、
+     * 依存関係の逆順削除による整合性崩れを避ける(ATTR_IN_ANKEN/ATTR_IN_JINZAIは、それぞれ
+     * ANKEN/JINZAIへの外部キーを持つ属性紐付けテーブルのため、親行削除前に削除しないと
+     * 孤立行として残り続けてしまう)。
      */
     private void deleteBlanketExpiredRows(LocalDateTime threshold) {
         String formattedThreshold = threshold.format(DATE_FORMAT);
 
-        // 外部キー依存関係の逆順で削除: SALES_ANKEN → MAIL_MATCHING → MAIL → ANKEN → JINZAI
+        // 外部キー依存関係の逆順で削除:
+        // SALES_ANKEN → MAIL_MATCHING → MAIL → ATTR_IN_ANKEN → ATTR_IN_JINZAI → ANKEN → JINZAI
         jdbcTemplate.update("DELETE FROM SALES_ANKEN WHERE CREATED_AT < ?", formattedThreshold);
         jdbcTemplate.update("DELETE FROM MAIL_MATCHING WHERE CREATED_AT < ?", formattedThreshold);
 
@@ -136,6 +139,10 @@ public class MailRetentionCleanupService {
             deleteMailAttachments(row.get("ATTACHMENT_PATH"));
         }
         jdbcTemplate.update("DELETE FROM MAIL WHERE CREATED_AT < ?", formattedThreshold);
+
+        // ANKEN/JINZAIの属性紐付け行を、親行の削除前に削除する(孤立行防止)
+        jdbcTemplate.update("DELETE FROM ATTR_IN_ANKEN WHERE CREATED_AT < ?", formattedThreshold);
+        jdbcTemplate.update("DELETE FROM ATTR_IN_JINZAI WHERE CREATED_AT < ?", formattedThreshold);
 
         jdbcTemplate.update("DELETE FROM ANKEN WHERE CREATED_AT < ?", formattedThreshold);
         jdbcTemplate.update("DELETE FROM JINZAI WHERE CREATED_AT < ?", formattedThreshold);
