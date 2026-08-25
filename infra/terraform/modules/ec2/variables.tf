@@ -50,6 +50,11 @@ variable "backup_bucket_name" {
   type        = string
 }
 
+variable "mail_bucket_name" {
+  description = "メール解析バッチ(issue #98)が添付ファイルを保存するS3バケット名"
+  type        = string
+}
+
 variable "log_group_retention_days" {
   description = "CloudWatch Logsのアプリケーションログ保持日数"
   type        = number

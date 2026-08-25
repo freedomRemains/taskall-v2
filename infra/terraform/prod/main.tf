@@ -63,12 +63,20 @@ module "backup_bucket" {
   project_name = var.project_name
 }
 
+# メール解析バッチ(issue #98)が添付ファイルを保存するS3バケット
+module "mail_bucket" {
+  source = "../modules/mail_bucket"
+
+  project_name = var.project_name
+}
+
 module "iam_ec2_role" {
   source = "../modules/iam_ec2_role"
 
   project_name        = var.project_name
   artifact_bucket_arn = module.artifact_bucket.bucket_arn
   backup_bucket_arn   = module.backup_bucket.bucket_arn
+  mail_bucket_arn     = module.mail_bucket.bucket_arn
 }
 
 module "ec2" {
@@ -83,6 +91,7 @@ module "ec2" {
   app_port              = var.app_port
   artifact_bucket_name  = module.artifact_bucket.bucket_name
   backup_bucket_name    = module.backup_bucket.bucket_name
+  mail_bucket_name      = module.mail_bucket.bucket_name
 }
 
 # ACM証明書のDNS検証・CloudFrontオリジン用Aレコードに、取得済みドメインの既存Hosted Zoneを

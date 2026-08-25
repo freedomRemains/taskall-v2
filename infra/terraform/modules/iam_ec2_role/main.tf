@@ -85,6 +85,29 @@ data "aws_iam_policy_document" "ec2_permissions" {
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
     resources = ["arn:aws:ssm:*:*:parameter/${var.project_name}/*"]
   }
+
+  # メール解析バッチ(issue #98)が添付ファイルを読み書きするための最小権限
+  statement {
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [var.mail_bucket_arn]
+  }
+
+  statement {
+    effect    = "Allow"
+    actions   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
+    resources = ["${var.mail_bucket_arn}/*"]
+  }
+
+  # メール解析バッチ(issue #98)がAI(AWS Bedrock)へメール本文・添付ファイルのテキスト解析を
+  # 依頼するための権限。特定モデルへのアクセスに限定せず全モデルを許可すると過剰な権限になるため、
+  # 呼び出し先モデルARNをリージョン内の全モデルに限定した上で、アクション自体はInvokeModel/
+  # Converseの2つ(BedrockAiTextAnalysisClientが使用するAPI)のみに絞る。
+  statement {
+    effect    = "Allow"
+    actions   = ["bedrock:InvokeModel", "bedrock:Converse"]
+    resources = ["arn:aws:bedrock:*::foundation-model/*"]
+  }
 }
 
 resource "aws_iam_role_policy" "ec2_permissions" {
