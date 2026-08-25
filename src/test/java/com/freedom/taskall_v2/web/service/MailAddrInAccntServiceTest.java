@@ -1,7 +1,9 @@
 package com.freedom.taskall_v2.web.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,5 +74,21 @@ class MailAddrInAccntServiceTest {
 
         assertThat(result).isPresent();
         assertThat(result.get().get("MAIL_ADDR")).isEqualTo("user@example.com");
+    }
+
+    @Test
+    void findAllReturnsAllNonDeletedRows() {
+        LinkedHashMap<String, String> row = new LinkedHashMap<>();
+        row.put("MAIL_ADDR_IN_ACCNT_ID", "1");
+        row.put("ACCNT_ID", "100");
+        row.put("MAIL_ADDR", "taro@example.com");
+        row.put("PASSWORD_ENC", "encrypted");
+        row.put("VERSION", "1");
+        when(recordQueryService.select(anyString(), eq(List.of()))).thenReturn(new ArrayList<>(List.of(row)));
+
+        List<LinkedHashMap<String, String>> result = mailAddrInAccntService.findAll();
+
+        assertEquals(1, result.size());
+        assertEquals("taro@example.com", result.get(0).get("MAIL_ADDR"));
     }
 }
