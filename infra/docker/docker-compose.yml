@@ -54,3 +54,25 @@ services:
     ports:
       - 143:3143
       - 1143:3025
+
+  # メール添付ファイル(issue #98)のローカル保存先として使用するMinIO(S3互換オブジェクトストレージ)
+  minio:
+
+    # コンテナ名
+    container_name: image_minio
+
+    # イメージはMinIOの最新版とする
+    image: minio/minio:latest
+
+    # 起動コマンド(コンソールUIをポート9001で有効化する)
+    command: server /data --console-address ":9001"
+
+    # 環境変数の設定(ローカル開発専用の固定認証情報)
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+
+    # ポート設定(9000: S3 API、9001: 管理コンソール)
+    ports:
+      - 9000:9000
+      - 9001:9001
