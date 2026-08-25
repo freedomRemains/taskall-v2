@@ -47,6 +47,9 @@ dependencies {
 	implementation 'software.amazon.awssdk:s3'
 	// Bedrock(メール解析AI、issue #98)を使用するための設定
 	implementation 'software.amazon.awssdk:bedrockruntime'
+	// 添付ファイル(PDF/Word/Excel等)からのテキスト抽出(メール解析バッチ、issue #98)
+	implementation 'org.apache.tika:tika-core:2.9.2'
+	implementation 'org.apache.tika:tika-parsers-standard-package:2.9.2'
 
 	// JDBCを使用するための設定
 	implementation 'org.springframework.boot:spring-boot-starter-jdbc'
