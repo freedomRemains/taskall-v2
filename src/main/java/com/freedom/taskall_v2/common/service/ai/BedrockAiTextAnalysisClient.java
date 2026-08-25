@@ -8,8 +8,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import com.freedom.taskall_v2.common.config.AiTextAnalysisProperties;
+import com.freedom.taskall_v2.common.exception.ApplicationInternalException;
+import com.freedom.taskall_v2.common.util.MsgUtil;
 
 import software.amazon.awssdk.core.document.Document;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
 import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
 import software.amazon.awssdk.services.bedrockruntime.model.ConversationRole;
@@ -40,10 +43,13 @@ public class BedrockAiTextAnalysisClient implements AiTextAnalysisClient {
 
     private final BedrockRuntimeClient bedrockRuntimeClient;
     private final AiTextAnalysisProperties properties;
+    private final MsgUtil msgUtil;
 
-    public BedrockAiTextAnalysisClient(BedrockRuntimeClient bedrockRuntimeClient, AiTextAnalysisProperties properties) {
+    public BedrockAiTextAnalysisClient(BedrockRuntimeClient bedrockRuntimeClient, AiTextAnalysisProperties properties,
+            MsgUtil msgUtil) {
         this.bedrockRuntimeClient = bedrockRuntimeClient;
         this.properties = properties;
+        this.msgUtil = msgUtil;
     }
 
     @Override
@@ -54,24 +60,29 @@ public class BedrockAiTextAnalysisClient implements AiTextAnalysisClient {
                 + String.join("\n", attachmentTexts);
 
         // Converse APIを使ってBedrockモデルを呼び出し、Tool Useレスポンスを取得する
-        ConverseResponse response = bedrockRuntimeClient.converse(request -> request
-                .modelId(properties.getModelId())
-                .messages(Message.builder()
-                        .role(ConversationRole.USER)
-                        .content(ContentBlock.fromText(
-                                "以下のメールが「案件情報」「人材情報」「どちらでもない」のいずれかを判定し、"
-                                        + TOOL_NAME + "ツールを呼び出して結果を返してください。\n" + combinedText))
-                        .build())
-                .toolConfig(ToolConfiguration.builder()
-                        .tools(Tool.builder()
-                                .toolSpec(ToolSpecification.builder()
-                                        .name(TOOL_NAME)
-                                        .inputSchema(ToolInputSchema.builder()
-                                                .json(Document.mapBuilder().build())
-                                                .build())
-                                        .build())
-                                .build())
-                        .build()));
+        ConverseResponse response;
+        try {
+            response = bedrockRuntimeClient.converse(request -> request
+                    .modelId(properties.getModelId())
+                    .messages(Message.builder()
+                            .role(ConversationRole.USER)
+                            .content(ContentBlock.fromText(
+                                    "以下のメールが「案件情報」「人材情報」「どちらでもない」のいずれかを判定し、"
+                                            + TOOL_NAME + "ツールを呼び出して結果を返してください。\n" + combinedText))
+                            .build())
+                    .toolConfig(ToolConfiguration.builder()
+                            .tools(Tool.builder()
+                                    .toolSpec(ToolSpecification.builder()
+                                            .name(TOOL_NAME)
+                                            .inputSchema(ToolInputSchema.builder()
+                                                    .json(Document.mapBuilder().build())
+                                                    .build())
+                                            .build())
+                                    .build())
+                            .build()));
+        } catch (SdkException e) {
+            throw new ApplicationInternalException(msgUtil.get("msg.err.common.mailBatch.bedrockApiCallFailed"), e);
+        }
 
         // レスポンスからToolUseBlockを抽出し、構造化データとして解析する
         Optional<ToolUseBlock> toolUseBlock = response.output().message().content().stream()
@@ -83,18 +94,23 @@ public class BedrockAiTextAnalysisClient implements AiTextAnalysisClient {
             return AiTextAnalysisResult.unrelated();
         }
 
-        Document input = toolUseBlock.get().input();
-        String category = input.asMap().get("category").asString();
+        try {
+            Document input = toolUseBlock.get().input();
+            String category = input.asMap().get("category").asString();
 
-        return switch (category) {
-            case "ANKEN" -> AiTextAnalysisResult.forAnken(toAnkenAttributes(input));
-            case "JINZAI" -> AiTextAnalysisResult.forJinzai(toJinzaiAttributes(input));
-            default -> AiTextAnalysisResult.unrelated();
-        };
+            return switch (category) {
+                case "ANKEN" -> AiTextAnalysisResult.forAnken(toAnkenAttributes(input));
+                case "JINZAI" -> AiTextAnalysisResult.forJinzai(toJinzaiAttributes(input));
+                default -> AiTextAnalysisResult.unrelated();
+            };
+        } catch (RuntimeException e) {
+            throw new ApplicationInternalException(msgUtil.get("msg.err.common.mailBatch.bedrockResponseParsingFailed"), e);
+        }
     }
 
     /**
      * Tool UseレスポンスのDocument構造から{@link AnkenAttributes}へ変換します。
+     * パース失敗時はランタイム例外を外側のtry-catchで捕捉する前提。
      */
     private AnkenAttributes toAnkenAttributes(Document input) {
         var map = input.asMap();
@@ -113,6 +129,7 @@ public class BedrockAiTextAnalysisClient implements AiTextAnalysisClient {
 
     /**
      * Tool UseレスポンスのDocument構造から{@link JinzaiAttributes}へ変換します。
+     * パース失敗時はランタイム例外を外側のtry-catchで捕捉する前提。
      */
     private JinzaiAttributes toJinzaiAttributes(Document input) {
         var map = input.asMap();
@@ -127,6 +144,7 @@ public class BedrockAiTextAnalysisClient implements AiTextAnalysisClient {
 
     /**
      * attrNamesのDocument配列をString配列へ変換します。
+     * パース失敗時はランタイム例外を外側のtry-catchで捕捉する前提。
      */
     private List<String> toAttrNames(Document attrNamesDocument) {
         if (attrNamesDocument == null) {
@@ -153,24 +171,33 @@ public class BedrockAiTextAnalysisClient implements AiTextAnalysisClient {
                 + jinzaiAttributes.attrNames();
 
         // Converse APIを使ってマッチング判定を行うToolUseリクエストを送信する
-        ConverseResponse response = bedrockRuntimeClient.converse(request -> request
-                .modelId(properties.getModelId())
-                .messages(Message.builder().role(ConversationRole.USER).content(ContentBlock.fromText(prompt)).build())
-                .toolConfig(ToolConfiguration.builder()
-                        .tools(Tool.builder()
-                                .toolSpec(ToolSpecification.builder()
-                                        .name("match_mail_pair")
-                                        .inputSchema(ToolInputSchema.builder().json(Document.mapBuilder().build()).build())
-                                        .build())
-                                .build())
-                        .build()));
+        ConverseResponse response;
+        try {
+            response = bedrockRuntimeClient.converse(request -> request
+                    .modelId(properties.getModelId())
+                    .messages(Message.builder().role(ConversationRole.USER).content(ContentBlock.fromText(prompt)).build())
+                    .toolConfig(ToolConfiguration.builder()
+                            .tools(Tool.builder()
+                                    .toolSpec(ToolSpecification.builder()
+                                            .name("match_mail_pair")
+                                            .inputSchema(ToolInputSchema.builder().json(Document.mapBuilder().build()).build())
+                                            .build())
+                                    .build())
+                            .build()));
+        } catch (SdkException e) {
+            throw new ApplicationInternalException(msgUtil.get("msg.err.common.mailBatch.bedrockApiCallFailed"), e);
+        }
 
         // レスポンスからToolUseBlockを抽出し、isMatchフィールドの値を返す
-        return response.output().message().content().stream()
-                .filter(cb -> cb.type() == ContentBlock.Type.TOOL_USE)
-                .map(ContentBlock::toolUse)
-                .findFirst()
-                .map(toolUseBlock -> toolUseBlock.input().asMap().get("isMatch").asBoolean())
-                .orElse(false);
+        try {
+            return response.output().message().content().stream()
+                    .filter(cb -> cb.type() == ContentBlock.Type.TOOL_USE)
+                    .map(ContentBlock::toolUse)
+                    .findFirst()
+                    .map(toolUseBlock -> toolUseBlock.input().asMap().get("isMatch").asBoolean())
+                    .orElse(false);
+        } catch (RuntimeException e) {
+            throw new ApplicationInternalException(msgUtil.get("msg.err.common.mailBatch.bedrockResponseParsingFailed"), e);
+        }
     }
 }
