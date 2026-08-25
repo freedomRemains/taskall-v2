@@ -1,5 +1,7 @@
 package com.freedom.taskall_v2.common.config;
 
+import java.util.List;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -31,6 +33,18 @@ public class MailBatchProperties {
 
     /** MAIL/ANKEN/JINZAI/MAIL_MATCHING/SALES_ANKENを無条件に物理削除するまでの日数 */
     private int blanketRetentionDays = 60;
+
+    /** 1回のバッチ実行で処理する(事前フィルタ通過済みの)メールの最大件数 */
+    private int maxMailsPerRun = 50;
+
+    /** 1回のバッチ実行で新規登録する案件(ANKEN)の最大件数 */
+    private int maxAnkenPerRun = 10;
+
+    /** 1回のバッチ実行で新規登録する人材(JINZAI)の最大件数 */
+    private int maxJinzaiPerRun = 10;
+
+    /** 事前フィルタで、件名・本文にこれらのいずれかが含まれないメールを除外するためのキーワード */
+    private List<String> preFilterKeywords = List.of("単価", "勤務地", "スキル", "最寄り駅");
 
     public String getCronExpression() {
         return cronExpression;
@@ -70,5 +84,37 @@ public class MailBatchProperties {
 
     public void setBlanketRetentionDays(int blanketRetentionDays) {
         this.blanketRetentionDays = blanketRetentionDays;
+    }
+
+    public int getMaxMailsPerRun() {
+        return maxMailsPerRun;
+    }
+
+    public void setMaxMailsPerRun(int maxMailsPerRun) {
+        this.maxMailsPerRun = maxMailsPerRun;
+    }
+
+    public int getMaxAnkenPerRun() {
+        return maxAnkenPerRun;
+    }
+
+    public void setMaxAnkenPerRun(int maxAnkenPerRun) {
+        this.maxAnkenPerRun = maxAnkenPerRun;
+    }
+
+    public int getMaxJinzaiPerRun() {
+        return maxJinzaiPerRun;
+    }
+
+    public void setMaxJinzaiPerRun(int maxJinzaiPerRun) {
+        this.maxJinzaiPerRun = maxJinzaiPerRun;
+    }
+
+    public List<String> getPreFilterKeywords() {
+        return preFilterKeywords;
+    }
+
+    public void setPreFilterKeywords(List<String> preFilterKeywords) {
+        this.preFilterKeywords = preFilterKeywords;
     }
 }
