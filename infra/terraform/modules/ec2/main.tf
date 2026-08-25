@@ -97,6 +97,7 @@ resource "aws_instance" "app" {
     aws_region           = var.aws_region
     artifact_bucket_name = var.artifact_bucket_name
     backup_bucket_name   = var.backup_bucket_name
+    mail_bucket_name     = var.mail_bucket_name
     app_port             = var.app_port
     ec2_scripts_prefix   = local.ec2_scripts_prefix
   })

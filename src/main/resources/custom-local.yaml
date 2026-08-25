@@ -39,3 +39,20 @@ taskall:
   # (デフォルト値もfalseだが、意図を明確にするため明示的に記載する)。
   mail-addr-encryption:
     enabled: false
+
+  # メール解析バッチ(issue #98)関連の設定。ローカル環境では既定値のまま使用する
+  mail-batch:
+    cron-expression: "0 0 3 * * *"
+
+  # メール添付ファイルの保存先(issue #98)。ローカル環境ではMinIO(docker-compose、Task 3参照)へ
+  # パススタイルアクセスする
+  mail-attachment-storage:
+    enabled: true
+    bucket-name: taskallv2-mail-local
+    region: ap-northeast-1
+    endpoint-override: http://localhost:9000
+
+  # メール本文・添付ファイルのAI解析(issue #98)。ローカル環境ではAWS認証情報が無くても
+  # 起動できるよう、明示的にBedrockを無効化しておく(キーワードマッチングの簡易実装を使用)
+  ai-text-analysis:
+    enabled: false

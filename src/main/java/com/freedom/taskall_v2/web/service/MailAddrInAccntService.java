@@ -30,6 +30,11 @@ public class MailAddrInAccntService {
             FROM MAIL_ADDR_IN_ACCNT
             WHERE ACCNT_ID = ?
             """;
+    private static final String FIND_ALL_SQL = """
+            SELECT MAIL_ADDR_IN_ACCNT_ID, ACCNT_ID, MAIL_ADDR, PASSWORD_ENC, VERSION
+            FROM MAIL_ADDR_IN_ACCNT
+            WHERE IS_DELETED = 0
+            """;
 
     private final RecordQueryService recordQueryService;
     private final JdbcTemplate jdbcTemplate;
@@ -45,6 +50,14 @@ public class MailAddrInAccntService {
     public Optional<LinkedHashMap<String, String>> findByAccountId(String accountId) {
         List<LinkedHashMap<String, String>> rows = recordQueryService.select(FIND_BY_ACCOUNT_ID_SQL, List.of(accountId));
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+    }
+
+    /**
+     * 登録済みの監視対象メールアドレスを全件取得します(issue #98のメール解析バッチが、
+     * 全アカウントを順に処理するために使用します)。
+     */
+    public List<LinkedHashMap<String, String>> findAll() {
+        return recordQueryService.select(FIND_ALL_SQL, List.of());
     }
 
     /**

@@ -45,3 +45,21 @@ taskall:
   mail-addr-encryption:
     enabled: ${TASKALL_MAIL_ADDR_ENCRYPTION_ENABLED:false}
     kms-key-id: ${TASKALL_MAIL_ADDR_ENCRYPTION_KMS_KEY_ID:}
+
+  # メール解析バッチ(issue #98)関連の設定。本番環境でも既定値(毎日3時)のまま使用する
+  mail-batch:
+    cron-expression: "0 0 3 * * *"
+
+  # メール添付ファイルの保存先(issue #98)。本番のEC2デプロイでは、init.sh.tftpl
+  # (infra/terraform/modules/ec2)が/etc/taskall-v2/config.env経由でバケット名を注入する
+  mail-attachment-storage:
+    enabled: true
+    bucket-name: ${TASKALL_MAIL_ATTACHMENT_STORAGE_BUCKET_NAME:}
+    region: ${AWS_REGION:ap-northeast-1}
+    endpoint-override: ""
+
+  # メール本文・添付ファイルのAI解析(issue #98、AWS Bedrock)。本番のEC2デプロイでは、
+  # init.sh.tftpl(infra/terraform/modules/ec2)がTASKALL_AI_TEXT_ANALYSIS_ENABLED=trueを設定する
+  ai-text-analysis:
+    enabled: ${TASKALL_AI_TEXT_ANALYSIS_ENABLED:false}
+    model-id: ${TASKALL_AI_TEXT_ANALYSIS_MODEL_ID:anthropic.claude-3-5-sonnet-20241022-v2:0}

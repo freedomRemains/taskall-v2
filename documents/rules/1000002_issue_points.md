@@ -1116,3 +1116,50 @@ issue単位で簡潔にまとめます。issueやpull requestの全文を毎回�
   issue対応では、`db/data`の更新だけでなく**必ず対応するFlywayマイグレーションを
   同一PR内で作成すること**。レビュー観点として「`db/data`に差分があるのにdb/flywayに
   新規ファイルが無いPR」は明確な要修正シグナルとして扱う。
+
+### issue #98「メール解析バッチの実装」
+
+- issue: https://github.com/freedomRemains/taskall-v2/issues/98
+- PR: https://github.com/freedomRemains/taskall-v2/pull/103 (`feature/98` -> `develop`)
+- 対象仕様: `documents/design/2000009_comp_mypage_design.md` のうち、メール解析バッチに
+  関する部分のみ。
+- 実装方針: `subagent-driven-development`スキルを使用。16タスクのTDD実装計画
+  (`documents/superpowers/plans/2026-08-25-mail-analysis-batch.md`)を作成し、タスクごとに
+  実装サブエージェント→レビューサブエージェント(仕様準拠+コード品質の2軸)→指摘修正の
+  ループを回した上で、最終的に`claude-opus-4.6`(最上位モデル)によるブランチ全体レビューを
+  実施した。
+- 主要な関連ファイル(パッケージ: `com.freedom.taskall_v2.common.service.mailbatch`,
+  `com.freedom.taskall_v2.common.service.mail`, `com.freedom.taskall_v2.common.service.ai`):
+  - DBスキーマ: `JINZAI`, `ATTR_IN_JINZAI`, `MAIL`, `MAIL_MATCHING`, `SALES_ANKEN`
+    (`src/main/resources/db/data/TBL_DEF.txt`ほか、Flywayは`V8__add_mail_batch_tables.sql`)
+  - `MailBatchProperties`/`AiTextAnalysisProperties`(設定)
+  - `S3ClientConfig`/`MailAttachmentStorageService`/`S3MailAttachmentStorageService`
+    (MinIO/S3向け添付ストレージ、ローカルはMinIO・本番はS3という切替方針)
+  - `terraform/modules/mail_bucket`(S3バケットTerraformモジュール)
+  - `AiTextAnalysisClient`/`LocalRuleBasedAiTextAnalysisClient`/`BedrockAiTextAnalysisClient`
+    (ローカルルールベース or AWS Bedrock、設定で切替)
+  - `AttachmentTextExtractor`/`TikaAttachmentTextExtractor`(Apache Tika、パース失敗時は
+    例外を投げず空文字列を返す「never throws」方針)
+  - `MailFetchService`/`JavaMailFetchService`(IMAP経由のメール取得)
+  - `MailPreFilterService`(件名・添付ファイル名のキーワードによる事前フィルタ、
+    AI解析コスト削減のため)
+  - `AnkenJinzaiExtractionService`(AI解析結果からANKEN/JINZAI属性を抽出しDBへ保存)
+  - `RelatedMailLinkService`(件名内`【ID】`マーカーによる関連メール紐付け)
+  - `AnkenJinzaiMatchingService`(案件・人材のマッチング、`MAIL_MATCHING`へ保存)
+  - `MailRetentionCleanupService`(4つの保持期間ルールに基づくクリーンアップ。ハードDELETE。
+    ATTR_IN_ANKEN/ATTR_IN_JINZAIの孤立行削除も含む)
+  - `MailAnalysisBatchService`/`MailAnalysisBatchScheduler`(全体オーケストレーション、
+    アカウント単位でのエラー隔離)
+- 決定事項:
+  - MinIOはローカル開発用、本番はAWS S3という構成(既存の`S3ClientConfig`パターンを踏襲)。
+  - AI解析はローカルルールベース実装とBedrock実装を設定で切替可能にした
+    (本番でBedrockコスト・レイテンシが問題になった場合の切り戻し容易性のため)。
+  - 添付ファイルのテキスト抽出(Tika)は、パース失敗時に例外を投げず空文字列を返す
+    (バッチ全体を止めないための「never throws」方針。ブロックコメント方針と同様、
+    移植元のような形骸化コメントを避けるため、当初の計画書コメントと実装の齟齬
+    (Task 9)はユーザーに確認の上、コメントの意図(ログ出力のみで処理継続)を正とした)。
+  - 保持期間クリーンアップは孤立行を残さないよう、FK依存順
+    (SALES_ANKEN→MAIL_MATCHING→MAIL→ATTR_IN_ANKEN→ATTR_IN_JINZAI→ANKEN→JINZAI)で削除する。
+- 検証: `taskallv2.db`削除の上`./gradlew test`で全件成功を確認済み(PR作成前に実施)。
+  Docker/Terraform CLIが本サンドボックス環境に存在しないため、MinIOスモークテストと
+  Terraform apply検証は`@SpringBootTest`のコンテキストロード確認で代替した。
