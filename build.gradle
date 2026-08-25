@@ -45,6 +45,8 @@ dependencies {
 	implementation 'software.amazon.awssdk:kms'
 	// S3(メール添付ファイル保存、issue #98)を使用するための設定
 	implementation 'software.amazon.awssdk:s3'
+	// Bedrock(メール解析AI、issue #98)を使用するための設定
+	implementation 'software.amazon.awssdk:bedrockruntime'
 
 	// JDBCを使用するための設定
 	implementation 'org.springframework.boot:spring-boot-starter-jdbc'
