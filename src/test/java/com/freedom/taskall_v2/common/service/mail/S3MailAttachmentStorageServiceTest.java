@@ -97,4 +97,26 @@ class S3MailAttachmentStorageServiceTest {
 
         assertThrows(ApplicationInternalException.class, () -> service.delete("20260825/1003601_1.pdf"));
     }
+
+    @Test
+    void buildObjectKeyOmitsExtensionWhenFileNameHasNoExtension() {
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-08-25T00:00:00Z"), ZoneOffset.UTC);
+        S3MailAttachmentStorageService service =
+                new S3MailAttachmentStorageService(s3Client, new MailAttachmentStorageProperties(), msg, fixedClock);
+
+        String objectKey = service.buildObjectKey(1003601, 1, "README");
+
+        assertEquals("20260825/1003601_1", objectKey);
+    }
+
+    @Test
+    void buildObjectKeyOmitsExtensionWhenFileNameEndsWithTrailingDot() {
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-08-25T00:00:00Z"), ZoneOffset.UTC);
+        S3MailAttachmentStorageService service =
+                new S3MailAttachmentStorageService(s3Client, new MailAttachmentStorageProperties(), msg, fixedClock);
+
+        String objectKey = service.buildObjectKey(1003601, 1, "file.");
+
+        assertEquals("20260825/1003601_1", objectKey);
+    }
 }
