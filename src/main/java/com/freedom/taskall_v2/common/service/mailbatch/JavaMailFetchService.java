@@ -10,6 +10,7 @@ import java.util.Properties;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.freedom.taskall_v2.common.config.MailAddrVerificationProperties;
@@ -52,6 +53,7 @@ public class JavaMailFetchService implements MailFetchService {
         this(mailAddrVerificationProperties, new MsgUtil());
     }
 
+    @Autowired
     public JavaMailFetchService(MailAddrVerificationProperties mailAddrVerificationProperties, MsgUtil msg) {
         this.mailAddrVerificationProperties = mailAddrVerificationProperties;
         this.msg = msg;

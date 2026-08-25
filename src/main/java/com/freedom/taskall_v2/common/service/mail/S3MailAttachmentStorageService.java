@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.freedom.taskall_v2.common.config.MailAttachmentStorageProperties;
@@ -30,6 +31,7 @@ public class S3MailAttachmentStorageService implements MailAttachmentStorageServ
     private final MsgUtil msg;
     private final Clock clock;
 
+    @Autowired
     public S3MailAttachmentStorageService(S3Client s3Client, MailAttachmentStorageProperties properties, MsgUtil msg) {
         this(s3Client, properties, msg, Clock.systemDefaultZone());
     }
